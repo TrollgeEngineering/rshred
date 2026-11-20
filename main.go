@@ -119,7 +119,7 @@ func cli(results sflag.Results, leftovers []string) int {
 		case "debug":
 			crntLogLevel = logDebug
 		default:
-			log([]io.Writer{os.Stderr}, logFatal, logInfo, "invalid logging level %s", results["log-level"].Value.(string))
+			log([]io.Writer{os.Stderr}, logFatal, logInfo, "invalid logging level %s\n", results["log-level"].Value.(string))
 			return 1
 		}
 	} else {
@@ -127,12 +127,12 @@ func cli(results sflag.Results, leftovers []string) int {
 	}
 	confDir, err := os.UserConfigDir()
 	if err != nil {
-		log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "error getting config path")
+		log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "error getting config path\n")
 		return 1
 	}
 	rshredConfDir := filepath.Join(confDir, "rshred")
 	rshredConfFile := filepath.Join(rshredConfDir, "rshred.conf")
-	openConfFile, err := os.OpenFile(rshredConfDir, os.O_RDONLY, 0)
+	openConfFile, err := os.OpenFile(rshredConfFile, os.O_RDONLY, 0)
 	switch {
 	case err == nil:
 		scanner := bufio.NewScanner(openConfFile)
@@ -141,27 +141,28 @@ func cli(results sflag.Results, leftovers []string) int {
 			confFile = append(confFile, scanner.Text())
 		}
 		if scanner.Err() != nil {
-			log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "error reading config file at %s", rshredConfFile)
+			log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "error reading config file at %s\n", rshredConfFile)
 			return 1
 		}
 		if len(confFile) < 3 {
-			log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "log file at %s is less than two lines", rshredConfFile)
+			log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "log file at %s is less than two lines\n", rshredConfFile)
 			return 1
 		}
 		err := ValidateConfig(confFile[0])
 		switch {
 		case err == nil:
 			if errs := ParseConfig(confFile[2:], rshredConf); errs != nil {
-				log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "the config file at %s has the below errors:\n", rshredConfFile)
+				fmt.Println("CONFIG ERRORS:")
 				for _, confErr := range errs {
 					fmt.Println(confErr)
 				}
+				log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "the config file at %s has the above errors\n", rshredConfFile)
 				return 1
 			}
 		case errors.Is(err, ErrConfVersionTooLow):
 			newConf, transferErr := TransferConf(rshredConf, confFile)
 			if transferErr != nil {
-				log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "failed to parse config file at %s", rshredConfFile)
+				log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "failed to parse config file at %s\n", rshredConfFile)
 				return 1
 			}
 			if err := ParseConfig(newConf, rshredConf); err != nil {
@@ -169,18 +170,18 @@ func cli(results sflag.Results, leftovers []string) int {
 			}
 			log([]io.Writer{os.Stderr}, logWarning, crntLogLevel, err.Error())
 		case errors.Is(err, ErrCorruptHeader):
-			log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "config file at %s has a corrupt header", rshredConfFile)
+			log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "config file at %s has a corrupt header\n", rshredConfFile)
 			return 1
 		default:
 			panic(fmt.Sprintf("got unrecognized error %q", err))
 		}
 	case errors.Is(err, fs.ErrNotExist):
-		log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "the config file at %s does not exist. pass --gen-config or -i to generate it. if you think this is a mistake, please check the path or pass a config file with --config-file", rshredConfFile)
+		log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "the config file at %s does not exist. pass --gen-config or -i to generate it. if you think this is a mistake, please check the path or pass a config file with --config-file\n", rshredConfFile)
 		return 1
 	case errors.Is(err, fs.ErrPermission):
-		log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "permission denied while attempting to open config file at %s", rshredConfFile)
+		log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "permission denied while attempting to open config file at %s\n", rshredConfFile)
 	default:
-		log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "unknown error while attempting to open config file at %s", rshredConfFile)
+		log([]io.Writer{os.Stderr}, logFatal, crntLogLevel, "unknown error while attempting to open config file at %s\n", rshredConfFile)
 	}
 	switch rshredConf.QueryConf("LogLevel").Value.(string) {
 	}

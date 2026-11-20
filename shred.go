@@ -158,6 +158,17 @@ type shredOptions struct {
 func rshred(rootPath string, options shredOptions) (files uint, shredError uint, initErr0 error) { // Files is the amount of files attempted to be shredded.
 	var crntFile *os.File
 	var errCount uint
+	stdoutLogger := []io.Writer{os.Stdout}
+	stderrLogger := []io.Writer{os.Stderr}
+	if options.logFile != "" {
+		openLogFile, openErr := os.OpenFile(options.logFile, os.O_WRONLY, 0)
+		if openErr != nil {
+			log([]io.Writer{os.Stderr}, logError, options.logLevel, "failed to open log file: %s", openErr)
+		} else {
+			stdoutLogger = append(stdoutLogger, openLogFile)
+			stderrLogger = append(stderrLogger, openLogFile)
+		}
+	}
 	errFull := filepath.WalkDir(rootPath, func(path string, d fs.DirEntry, err error) error {
 		if d.IsDir() {
 			return nil
@@ -170,13 +181,13 @@ func rshred(rootPath string, options shredOptions) (files uint, shredError uint,
 		info, statErr := os.Lstat(path)
 		switch {
 		case statErr != nil:
-			log([]io.Writer{os.Stderr}, logError, options.logLevel, "failed to stat file at %s: %s\n", path, statErr)
+			log(stderrLogger, logError, options.logLevel, "failed to stat file at %s: %s\n", path, statErr)
 			errCount++
 		case info.Mode()&os.ModeSymlink != 0:
-			log([]io.Writer{os.Stderr}, logWarning, options.logLevel, "file at %s is a symlink and will not be shredded\n", path)
+			log(stderrLogger, logWarning, options.logLevel, "file at %s is a symlink and will not be shredded\n", path)
 			if options.removeFiles {
 				if removeErr := os.Remove(path); removeErr != nil {
-					log([]io.Writer{os.Stderr}, logError, options.logLevel, "failed to remove symlink at %s: %s\n", path, removeErr)
+					log(stderrLogger, logError, options.logLevel, "failed to remove symlink at %s: %s\n", path, removeErr)
 					errCount++
 				}
 			}
@@ -186,31 +197,31 @@ func rshred(rootPath string, options shredOptions) (files uint, shredError uint,
 				if errors.Is(openErr, fs.ErrPermission) {
 					if options.force {
 						if chmodErr := file.Chmod(0o200); chmodErr != nil {
-							log([]io.Writer{os.Stderr}, logError, options.logLevel, chmodErr.Error())
+							log(stderrLogger, logError, options.logLevel, chmodErr.Error())
 							errCount++
 						} else {
 							file, openErr = root.OpenFile(path, os.O_WRONLY, 0)
 							if openErr != nil {
-								log([]io.Writer{os.Stderr}, logError, options.logLevel, openErr.Error())
+								log(stderrLogger, logError, options.logLevel, openErr.Error())
 								errCount++
 							} else {
 								crntFile = file
 							}
 						}
 					} else {
-						log([]io.Writer{os.Stderr}, logError, options.logLevel, openErr.Error())
+						log(stderrLogger, logError, options.logLevel, openErr.Error())
 						errCount++
 					}
 				} else {
-					log([]io.Writer{os.Stderr}, logError, options.logLevel, openErr.Error())
+					log(stderrLogger, logError, options.logLevel, openErr.Error())
 					errCount++
 				}
 			} else {
 				if openInfo, openStatErr := file.Stat(); openErr != nil {
-					log([]io.Writer{os.Stderr}, logError, options.logLevel, openStatErr.Error())
+					log(stderrLogger, logError, options.logLevel, openStatErr.Error())
 					errCount++
 				} else if !os.SameFile(info, openInfo) {
-					log([]io.Writer{os.Stderr}, logError, options.logLevel, "info mismatch between pre-open and post-open on file %s; skipping\n", path)
+					log(stderrLogger, logError, options.logLevel, "info mismatch between pre-open and post-open on file %s; skipping\n", path)
 					errCount++
 				} else {
 					crntFile = file
@@ -220,14 +231,14 @@ func rshred(rootPath string, options shredOptions) (files uint, shredError uint,
 				for i := 0; i > options.passes; i++ {
 					progChan, errChan, initErr := shred(crntFile, false, options.depth, options.bufSize, 5)
 					if initErr != nil {
-						log([]io.Writer{os.Stderr}, logError, options.logLevel, "failed to shred file at %s: %s", path, initErr)
+						log(stderrLogger, logError, options.logLevel, "failed to shred file at %s: %s", path, initErr)
 						errCount++
 					} else {
 						for message := range progChan {
-							log([]io.Writer{os.Stdout}, message.level, options.logLevel, message.message)
+							log(stdoutLogger, message.level, options.logLevel, message.message)
 						}
 						if finalErr := <-errChan; finalErr != nil {
-							log([]io.Writer{os.Stderr}, logError, options.logLevel, "error occured while shredding file at %s: %s", path, finalErr)
+							log(stderrLogger, logError, options.logLevel, "error occured while shredding file at %s: %s", path, finalErr)
 							errCount++
 						}
 					}

@@ -217,7 +217,7 @@ func rshred(rootPath string, options shredOptions) (files uint, shredError uint,
 					errCount++
 				}
 			} else {
-				if openInfo, openStatErr := file.Stat(); openErr != nil {
+				if openInfo, openStatErr := file.Stat(); openStatErr != nil {
 					log(stderrLogger, logError, options.logLevel, openStatErr.Error())
 					errCount++
 				} else if !os.SameFile(info, openInfo) {

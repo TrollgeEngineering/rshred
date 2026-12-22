@@ -6,10 +6,11 @@ require (
 	charm.land/lipgloss/v2 v2.0.6
 	codeberg.org/TrollgeEngineering/sflag v0.3.0
 	golang.org/x/mod v0.42.0
-	golang.org/x/sys v0.47.0
+	golang.org/x/sys v0.50.0
 )
 
 require (
+	codeberg.org/TrollgeEngineering/securewalk v0.1.0 // indirect
 	github.com/charmbracelet/colorprofile v0.4.3 // indirect
 	github.com/charmbracelet/ultraviolet v0.0.0-20260811164956-006e29f97886 // indirect
 	github.com/charmbracelet/x/ansi v0.11.8 // indirect
